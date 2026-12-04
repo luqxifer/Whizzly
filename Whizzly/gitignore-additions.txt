@@ -1,0 +1,6 @@
+# Add these lines to Whizzly's .gitignore (repo root) so secrets and builds stay off GitHub
+credentials.h
+**/src/credentials.h
+target/
+*.bin
+dashboard/.clasp.json

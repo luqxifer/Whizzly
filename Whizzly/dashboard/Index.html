@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 16px auto; padding: 0 12px; }
+    h1 { font-size: 1.4em; }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    select, input[type=text] { width: 100%; padding: 8px; font-size: 1em; box-sizing: border-box; }
+    .row { display: flex; gap: 16px; margin-top: 8px; }
+    button { margin-top: 14px; padding: 10px 16px; font-size: 1em; cursor: pointer; }
+    #msg { margin-top: 10px; min-height: 1.2em; }
+    .err { color: #b00020; } .ok { color: #1b5e20; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .9em; }
+    td, th { border-bottom: 1px solid #ddd; padding: 6px 4px; text-align: left; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <h1>Whizzly reminders</h1>
+
+  <label for="cls">Class</label>
+  <select id="cls" onchange="fillMeetings()"><option>Loading schedule...</option></select>
+
+  <label for="meeting">Which class meeting</label>
+  <select id="meeting"></select>
+
+  <label>When should Whizzly buzz?</label>
+  <div class="row">
+    <label><input type="radio" name="which" value="first" checked> First minute of class</label>
+    <label><input type="radio" name="which" value="last"> Last minute of class</label>
+  </div>
+
+  <label for="txt">Reminder (63 characters max)</label>
+  <input type="text" id="txt" maxlength="63" placeholder="Turn in your finished worksheet">
+
+  <button onclick="add()">Add reminder</button>
+  <button onclick="test()">Send test buzz</button>
+  <div id="msg"></div>
+
+  <h2>Scheduled</h2>
+  <button onclick="refresh()">Refresh</button>
+  <table>
+    <thead><tr><th>When</th><th>Class / reminder</th><th>Status</th><th></th></tr></thead>
+    <tbody id="list"><tr><td colspan="4">Loading...</td></tr></tbody>
+  </table>
+
+<script>
+  let meetings = [];
+
+  function show(text, isErr) {
+    const m = document.getElementById('msg');
+    m.textContent = text;
+    m.className = isErr ? 'err' : 'ok';
+  }
+  function fail(e) { show(e && e.message ? e.message : String(e), true); }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function loadMeetings() {
+    google.script.run.withSuccessHandler(function (list) {
+      meetings = list;
+      const titles = [...new Set(list.map(m => m.title))].sort();
+      document.getElementById('cls').innerHTML =
+        titles.map(t => '<option>' + esc(t) + '</option>').join('') || '<option>No classes found</option>';
+      fillMeetings();
+    }).withFailureHandler(fail).getClassMeetings();
+  }
+
+  function fillMeetings() {
+    const t = document.getElementById('cls').value;
+    const opts = meetings
+      .map((m, i) => ({ m, i }))
+      .filter(x => x.m.title === t)
+      .map(x => '<option value="' + x.i + '">' + esc(x.m.label) + '</option>');
+    document.getElementById('meeting').innerHTML = opts.join('');
+  }
+
+  function add() {
+    const idx = document.getElementById('meeting').value;
+    if (idx === '') { show('Pick a class meeting first.', true); return; }
+    const m = meetings[Number(idx)];
+    const form = {
+      title: m.title, start: m.start, end: m.end,
+      which: document.querySelector('input[name=which]:checked').value,
+      text: document.getElementById('txt').value
+    };
+    show('Sending...');
+    google.script.run.withSuccessHandler(function (list) {
+      show('Saved. If Whizzly is offline it will be re-sent every 10 minutes.');
+      document.getElementById('txt').value = '';
+      drawList(list);
+    }).withFailureHandler(fail).addReminder(form);
+  }
+
+  function del(id) {
+    google.script.run.withSuccessHandler(drawList).withFailureHandler(fail).deleteReminder(id);
+  }
+
+  function test() {
+    show('Buzzing...');
+    google.script.run.withSuccessHandler(t => show(t, t.indexOf('Could not') === 0))
+      .withFailureHandler(fail).sendTestAlert();
+  }
+
+  function refresh() {
+    google.script.run.withSuccessHandler(drawList).withFailureHandler(fail).listReminders();
+  }
+
+  function drawList(list) {
+    document.getElementById('list').innerHTML = list.length === 0
+      ? '<tr><td colspan="4">Nothing scheduled.</td></tr>'
+      : list.map(r =>
+          '<tr><td>' + esc(r.when) + '<br><small>' + esc(r.which) + ' minute</small></td>' +
+          '<td><b>' + esc(r.cls) + '</b><br>' + esc(r.txt) + '</td>' +
+          '<td>' + esc(r.status) + (r.note ? '<br><small>' + esc(r.note) + '</small>' : '') +
+          '<br><small>device: ' + esc(r.device) + '</small></td>' +
+          '<td><button onclick="del(' + Number(r.id) + ')">Delete</button></td></tr>'
+        ).join('');
+  }
+
+  loadMeetings();
+  refresh();
+</script>
+</body>
+</html>

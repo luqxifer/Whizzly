@@ -3,5 +3,8 @@
     "C_Cpp.default.configurationProvider": "particle.particle-vscode-core",
     "files.associations": {
         "*.ino": "cpp"
-    }
+    },
+    "particle.targetDevice": "Wugzy",
+    "particle.targetPlatform": "boron",
+    "particle.firmwareVersion": "6.4.1"
 }

@@ -1,0 +1,15 @@
+{
+  "name": "whizzly-pushover",
+  "event": "whizzly/notify",
+  "url": "https://api.pushover.net/1/messages.json",
+  "requestType": "POST",
+  "noDefaults": true,
+  "rejectUnauthorized": true,
+  "form": {
+    "token": "PUT_PUSHOVER_APP_TOKEN_HERE",
+    "user": "PUT_PUSHOVER_USER_KEY_HERE",
+    "title": "{{{t}}}",
+    "message": "{{{m}}}",
+    "priority": "0"
+  }
+}
